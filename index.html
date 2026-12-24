@@ -7124,7 +7124,7 @@ const Net = {
   onMsg(m) {
     if (!m || !m.m) return; if (this.msgs.some(x => x.id === m.id)) return;
     m.m = String(m.m).slice(0, 120); if (Spam.drop(m)) return;
-    if (Civil.bad(m.m) || (m.u !== (ME && ME.id) && Civil.aggressive(m.m, this.msgs))) m = { ...m, m: Civil.hidden };
+    if (!sysMsg(m.m) && (Civil.bad(m.m) || (m.u !== (ME && ME.id) && Civil.aggressive(m.m, this.msgs)))) m = { ...m, m: Civil.hidden };
     this.msgs.push(m); const tt = x => typeof x.t === 'number' ? x.t : Date.now(); this.msgs.sort((a, b) => tt(a) - tt(b)); if (this.msgs.length > 50) this.msgs.shift();   // luôn xếp theo giờ gửi: tin mới ở dưới
     if (!DB.on) LS.set('dh_chat', this.msgs);
     const fresh = (m.t || 0) > this.start - 3000 || !DB.on && m.id && m.id.startsWith('l');
@@ -11600,7 +11600,7 @@ function coAI(k, lv) {
 
 /* ---------- ĐẤU ONLINE: phòng riêng theo mã 5 kí tự ---------- */
 const CoNet = {
-  TS: () => firebase.database.ServerValue.TIMESTAMP, code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''); },
+  TS: () => firebase.database.ServerValue.TIMESTAMP, code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 60; i++) { c = Array.from({ length: 5 }, () => A[Math.floor(Math.random() * A.length)]).join(''); if (!Civil.bad('mã phòng ' + c)) break; } return c; },   // tránh mã trùng chữ viết tắt xấu
   me(k) { return { id: ME.id, n: String(ME.n).slice(0, 20), g: pubG() || 0, p: Math.min(9999, bpts(k)) }; },
   fail(e) { console.warn(e); toast('Phòng cờ online chưa mở được. Em kiểm tra mạng, hoặc nhờ chủ trường cập nhật luật Firebase mới nhé.', 5200); },
   async create(k, pub, opp) { const c = this.code(); await DB.ref('board/' + c).update({ k, t: this.TS(), f: Math.random() < .5 ? 'a' : 'b', a: this.me(k), ...(opp ? { b: opp } : {}) }); if (pub) { const o = DB.ref('boardopen/' + c); await o.set({ k, n: String(ME.n).slice(0, 20), g: pubG() || 0, p: Math.min(9999, bpts(k)), t: this.TS() }); o.onDisconnect().remove(); } LS.set('dh_rooms', [...LS.get('dh_rooms', []), [c, Date.now()]].slice(-30)); this.clean(); return c; },
@@ -12692,6 +12692,11 @@ DISH.push(['Bún chả', '🍢', ['Bún 🍜', 'Thịt nướng 🥩', 'Nước 
   const one = C => { if (!C || !C.root || C === W.P || !C.root.visible) return; const d = C.root.getWorldPosition(V).distanceTo(W.cam.position), far = d > (C._far ? 21 : 24); if (far === !!C._far) return; C._far = far; for (const o of list(C)) far ? o.layers.disable(0) : o.layers.enable(0); };
   window.fineStep = () => { try { if (!W.S || !W.S.B || !W.cam || W.S.pano) return; for (const n of W.S.B.npcs) one(n.C); for (const u in Net.remotes) one(Net.remotes[u].C); } catch (e) { } };
   setInterval(() => { if (W.on) fineStep(); }, 250); }
+/* câu báo nhận quà, tặng quà do game tự viết: chỉ công nhận khi đúng từng chữ với tên món quà có thật trong cửa hàng, nên không ai lợi dụng để nói bậy được */
+{ let A = null, B = null;
+  window.sysMsg = t => { t = String(t || ''); if (!A) { A = new Set(['30 ⭐']); B = new Set(); for (const it of SHOP) { A.add(it.i + ' ' + it.n); B.add(it.n); } }
+    const P = '🎁 đã nhặt được hộp quà Noel: '; if (t.startsWith(P)) return A.has(t.slice(P.length));
+    const m = /^🎁 tặng (.+) cho bạn (.{1,24})$/u.exec(t); return !!m && (B.has(m[1]) || /^\d{1,5} sao$/.test(m[1])) && !Civil.bad(m[2]) && !Civil.aggressive(m[2], []); }; }
 </script>
 </body>
 </html>
